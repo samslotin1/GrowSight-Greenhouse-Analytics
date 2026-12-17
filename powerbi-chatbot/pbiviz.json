@@ -1,0 +1,25 @@
+{
+  "visual": {
+    "name": "AskGrowSight",
+    "displayName": "AskGrowSight (Local)",
+    "guid": "AskGrowSightLocalVisualA81077C90F6A4F35B38812D2F57AB1CA",
+    "visualClassName": "Visual",
+    "version": "1.0.0.0",
+    "description": "Local greenhouse decision support chatbot. Sends questions to the user's local GrowSight Flask API.",
+    "supportUrl": "https://github.com/samslotin1/GrowSight-Greenhouse-Analytics/issues",
+    "gitHubUrl": "https://github.com/samslotin1/GrowSight-Greenhouse-Analytics"
+  },
+  "apiVersion": "5.8.0",
+  "author": {
+    "name": "Sam Slotin",
+    "email": "samslotin1@gmail.com"
+  },
+  "assets": {
+    "icon": "assets/icon.png"
+  },
+  "externalJS": [],
+  "style": "style/visual.less",
+  "capabilities": "capabilities.json",
+  "dependencies": null,
+  "stringResources": []
+}

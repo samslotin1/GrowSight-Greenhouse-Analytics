@@ -1,0 +1,71 @@
+name: Validate GrowSight
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  python-and-postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: growsight_warehouse
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: test_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGDATABASE: growsight_warehouse
+      PGUSER: postgres
+      PGPASSWORD: test_password
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install -r requirements.txt
+      - name: Compile Python sources
+        run: python -m compileall -q *.py tests
+      - name: Unit and dataset checks
+        run: python -m unittest discover -s tests -v
+      - name: Set up PostgreSQL and check metrics
+        run: |
+          psql -v ON_ERROR_STOP=1 -f sql/setup.sql
+          psql -v ON_ERROR_STOP=1 -f sql/checks.sql
+          psql -v ON_ERROR_STOP=1 -f sql/setup.sql
+          psql -v ON_ERROR_STOP=1 -f sql/checks.sql
+      - name: Execute offline analytics scripts
+        run: |
+          python statistical_analysis.py
+          python weather_analysis.py
+          python ml_risk_model.py
+  visual-build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: powerbi-chatbot
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: npm install --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm run package
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AskGrowSight-pbiviz
+          path: powerbi-chatbot/dist/*.pbiviz
+          if-no-files-found: error

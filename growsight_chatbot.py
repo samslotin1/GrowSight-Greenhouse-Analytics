@@ -60,8 +60,8 @@ CROPS:
 HISTORICAL DATA:
 
 Total crop batches: 150
-High-risk batches: 19
-Average plant loss rate: approximately 6.80%
+High-risk batches: 33
+Average plant loss rate: approximately 7.60%
 
 GROWSIGHT RISK CLASSIFICATION:
 
