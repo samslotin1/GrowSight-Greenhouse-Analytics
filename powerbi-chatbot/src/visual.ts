@@ -13,7 +13,8 @@ export class Visual implements IVisual {
     private controller?: AbortController;
     private disposed = false;
 
-    constructor(options: VisualConstructorOptions) {
+    constructor(options?: VisualConstructorOptions) {
+        if (!options) throw new Error("Power BI visual host options are required.");
         this.root = document.createElement("div");
         this.root.className = "growsight-chat";
 
