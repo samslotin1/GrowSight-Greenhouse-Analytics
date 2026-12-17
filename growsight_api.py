@@ -45,7 +45,7 @@ Power BI, Flask, Ollama, and Qwen.
 
 Historical dataset:
 - 150 crop batches
-- Approximately 7.64% average plant loss
+- Approximately 7.60% average plant loss
 
 The historical figures are project reference information.
 Current high-risk batch counts must come from DATABASE RESULTS.
@@ -202,8 +202,8 @@ This is a historical batch count, not a live sensor value.
 @app.route("/ask", methods=["POST"])
 def ask():
 
-    data = request.get_json(silent=True) or {}
-    question = data.get("question", "")
+    data = request.get_json(silent=True)
+    question = data.get("question", "") if isinstance(data, dict) else ""
 
     if not isinstance(question, str) or not question.strip():
         return jsonify({
@@ -283,5 +283,5 @@ if __name__ == "__main__":
     app.run(
         host="127.0.0.1",
         port=5000,
-        debug=True
+        debug=False
     )

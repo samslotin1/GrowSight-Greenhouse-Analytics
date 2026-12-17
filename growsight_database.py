@@ -1,12 +1,14 @@
 
+import os
 import psycopg2
 
 
 # PostgreSQL connection settings
 DB_CONFIG = {
-    "host": "localhost",
-    "database": "growsight_warehouse",
-    "user": "postgres"
+    "host": os.getenv("PGHOST", "localhost"),
+    "port": os.getenv("PGPORT", "5432"),
+    "database": os.getenv("PGDATABASE", "growsight_warehouse"),
+    "user": os.getenv("PGUSER", "postgres")
 }
 
 

@@ -14,14 +14,14 @@ The finished local prototype brings together **Python, PostgreSQL, SQL, Google B
 | Metric | Project result |
 | --- | ---: |
 | Simulated production batches | 150 |
-| High-risk batches | 19 |
-| Low-risk batches | 131 |
-| Average batch loss rate (project snapshot) | ~6.80% |
+| High-risk batches | 33 |
+| Low-risk batches | 117 |
+| Average batch loss rate (project snapshot) | ~7.60% |
 | Crop species | 3 |
 | Greenhouse zones | 3 |
 | Simulated temperature update interval | ~5 seconds |
 
-These figures are from the project's reference dataset and may vary with report filters or subsequent data updates.
+These figures are independently reproducible from `growsight_generated_batches.csv`, the canonical synthetic batch dataset. `growsight_with_weather.csv` preserves all original batch fields and adds three weather measurements. Each batch has equal weight in the reported average loss rate. Previously saved Power BI imports may contain an older dataset; refresh/reconnect the report before comparing its totals.
 
 ## Features
 
@@ -32,7 +32,7 @@ The dashboard supports greenhouse monitoring and investigation through multiple 
 - **Overview:** Total Batches, Batches Requiring Attention, Average Loss Rate, filters for crop species, greenhouse zone and risk level, plus monitoring cards.
 - **Risk Drivers:** Visual exploration of temperature, irrigation and loss-rate patterns to help identify conditions worth investigating.
 - **Batch Investigation:** Drill into a selected batch to review its zone, crop, temperature, irrigation, loss rate and risk classification.
-- **Live Current Temperature:** A zone-filterable card displaying the latest temperature value supplied by the sensor simulation pipeline. The local demo was configured to update approximately every five seconds.
+- **Live Current Temperature:** A zone-filterable card displaying the latest temperature value supplied by the sensor simulation pipeline. The local demo was configured to refresh approximately every five seconds; each zone receives a reading when the simulator selects it.
 - **Average pH and Average EC:** Additional environmental metric cards included in the finished report.
 
 The dashboard uses a dark theme with high-contrast green accents. Its risk labels are based on **observed batch losses**, not an independently validated prediction of future losses.
@@ -118,9 +118,9 @@ The purpose is to investigate possible relationships between outside weather and
 
 ### 6. Exploratory machine learning
 
-A Python/scikit-learn proof of concept explored classifying batches as High Risk or Low Risk using features such as greenhouse temperature and water usage. Logistic Regression was the primary model explored; Random Forest was also considered or tested during development.
+A Python/scikit-learn proof of concept explored classifying batches as High Risk or Low Risk using features including greenhouse temperature, water usage, crop species and greenhouse zone. Logistic Regression was the primary model explored; Random Forest was also considered or tested during development.
 
-The dataset is small and imbalanced (**19 high-risk cases out of 150**). Model evaluations therefore serve as a learning exercise, **not** proof of reliable real-world predictive accuracy. The Power BI risk classification is based on the explicit observed-loss rule above, not a deployed ML scoring service.
+The dataset is small and imbalanced (**33 high-risk cases out of 150**). Model evaluations therefore serve as a learning exercise, **not** proof of reliable real-world predictive accuracy. The Power BI risk classification is based on the explicit observed-loss rule above, not a deployed ML scoring service.
 
 ## Dataset
 
@@ -140,19 +140,19 @@ Example batch fields include `batch_id`, crop species, zone, production date, pl
 
 | Temperature group | Average loss rate |
 | --- | ---: |
-| Under 20°C | 6.51% |
-| 20–25°C | 6.61% |
-| 25–30°C | 5.67% |
-| 30–35°C | 7.52% |
-| 35°C and above | 14.22% |
+| Under 20°C | 7.22% |
+| 20–25°C | 7.20% |
+| 25–30°C | 7.35% |
+| 30–35°C | 7.42% |
+| 35°C and above | 15.15% |
 
 The hottest temperature group had the highest observed average losses. This is a descriptive result of the simulated dataset; it does **not** demonstrate that heat caused those losses.
 
 | Crop | Average loss rate |
 | --- | ---: |
-| Tomato | 5.60% |
-| Cucumber | 5.91% |
-| Pepper | 8.79% |
+| Tomato | 6.74% |
+| Cucumber | 6.47% |
+| Pepper | 9.58% |
 
 Pepper showed the highest average loss rate in the reference data.
 
@@ -190,17 +190,53 @@ Google BigQuery: additional analytical storage / SQL work during development
 
 ## Running the local prototype
 
-The complete project relies on local services and project files. These instructions describe the **intended local workflow**; a one-command public install is not provided.
+### 1. Python and canonical data
 
-1. **Set up PostgreSQL.** Create the `growsight_warehouse` database, load the batch dataset, create the warehouse/risk-analysis objects, and create `sensor_readings`. Check that connection settings in the Python scripts match your local machine.
-2. **Install Python dependencies.** The components use packages including `pandas`, `numpy`, `requests`, `scikit-learn`, `flask`, `flask-cors`, and `psycopg2-binary`. Install only what is required by the scripts you run.
-3. **Run any batch-processing or weather-analysis scripts** needed to populate the local analytical data.
-4. **Start the sensor simulator** to write changing readings to PostgreSQL. The file used during development was `sensor_simulator.py`.
-5. **Install Ollama and the `qwen3:4b` model**, then ensure Ollama is running locally.
-6. **Start the Flask assistant API** (`growsight_api.py` during development) and confirm that its `/ask` endpoint can answer a test question.
-7. **Open the Power BI report** and confirm that its data connections, current-temperature card and AskGrowSight custom visual are configured for the local environment.
+From the repository root, create and activate a Python 3.11 virtual environment, then:
 
-The exact scripts, Power BI file, custom visual package, and database setup files must be included in the repository before someone else can reproduce the full demo. **Do not assume that the README alone provides a turnkey installation.**
+```shell
+python -m pip install -r requirements.txt
+python -m unittest discover -s tests -v
+python statistical_analysis.py
+python ml_risk_model.py
+python weather_analysis.py
+```
+
+The canonical CSV is committed and ready to use. To retrieve the historical weather data again, run `python weather_api.py` (internet access required). The existing enriched CSV also works offline. The enrichment script validates its date join and preserves the original batch measurements.
+
+### 2. PostgreSQL
+
+Install PostgreSQL and create a **new, dedicated database** before loading the demo. From the repository root, for example:
+
+```shell
+createdb -U postgres growsight_warehouse
+psql -U postgres -d growsight_warehouse -v ON_ERROR_STOP=1 -f sql/setup.sql
+psql -U postgres -d growsight_warehouse -v ON_ERROR_STOP=1 -f sql/checks.sql
+```
+
+Use your own PostgreSQL account and password; the Python scripts read standard PostgreSQL environment variables (`PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD`). Defaults target localhost, port 5432, database growsight_warehouse and user postgres. Never commit a password. See [SQL setup notes](sql/README.md) for details.
+
+Start the simulated readings in a separate terminal using `python sensor_simulator.py`. It writes one randomly selected zone reading every five seconds; allow time for all zones to receive a reading.
+
+### 3. Local assistant
+
+Install Ollama, start its local service and pull the model with `ollama pull qwen3:4b`. Start the API in another terminal:
+
+```shell
+python growsight_api.py
+```
+
+The API listens on loopback port 5000. Send a JSON POST request to `/ask` with a `question` string, or optionally run the standalone reference-only chatbot with `streamlit run growsight_chatbot.py`. The Flask API is database-aware for supported questions; the standalone Streamlit example is not.
+
+### 4. Power BI Desktop (Windows)
+
+Open the committed `GrowSight_PowerBI_Dashboard.pbix`, review its data sources, reconnect to your local PostgreSQL database, refresh imported data and verify the totals against the canonical CSV (150 batches, 33 high risk). Depending on the saved model, you may need to update its queries/relationships before refreshing. The PBIX is the previously saved report, not an automatically regenerated version.
+
+A [replacement AskGrowSight custom visual source project](powerbi-chatbot/README.md) is provided for packaging and manual import into Power BI Desktop. It is not the recovered original visual source. The local Flask API, Ollama and database must be running. Local network access is subject to Power BI security settings and browser restrictions.
+
+### 5. Automated checks
+
+The GitHub Actions workflow checks data integrity, Python compilation, mocked API behavior, a clean PostgreSQL installation and the replacement visual's TypeScript/package build. It does not launch Power BI Desktop or Ollama. Those components still require local manual validation.
 
 ## Project limitations
 
@@ -217,7 +253,7 @@ The exact scripts, Power BI file, custom visual package, and database setup file
 - Extend real-time reporting to humidity, pH, EC and other sensor signals.
 - Collect more historical batches and independently validate predictive models.
 - Add authenticated deployment, operational monitoring, and alerting.
-- Package a fully reproducible demo with setup scripts, anonymized sample data, screenshots, and a Power BI file.
+- Add dashboard screenshots, a fully refreshed Power BI file, and deployment documentation.
 
 ## Why I built GrowSight
 

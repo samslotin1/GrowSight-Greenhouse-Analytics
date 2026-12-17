@@ -1,14 +1,10 @@
 import psycopg2
+from growsight_database import DB_CONFIG
 import random
 import time
 from datetime import datetime
 
-conn = psycopg2.connect(
-    host="localhost",
-    database="growsight_warehouse",
-    user="postgres",
-
-)
+conn = psycopg2.connect(**DB_CONFIG)
 
 cursor = conn.cursor()
 
